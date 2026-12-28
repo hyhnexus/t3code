@@ -6,6 +6,7 @@ import {
   devinAnswerablePermissionOptions,
   rewriteDevinSkillMentions,
 } from "./devinAcp.ts";
+import { isDoubaoAcpAgent, makeDoubaoPseudoThoughtFilter } from "./doubaoAcp.ts";
 import { extractDroidElicitationForm } from "./droidAcp.ts";
 import { makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
 import { extractOmpElicitationForm } from "./ompAcp.ts";
@@ -251,6 +252,7 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
       /^(?:factory-)?droid(\.exe|\.cmd)?$/i.test(
         options.settings.commandPath.split(/[\\/]/).pop() ?? "",
       ));
+  const isDoubao = isDoubaoAcpAgent(options.settings);
   const isVibe =
     registryAgentId === "mistral-vibe" ||
     (options.settings.source === "local" &&
@@ -314,6 +316,8 @@ export const makeAcpRegistryAdapter = Effect.fn("makeAcpRegistryAdapter")(functi
             ),
         }),
     ...(isVibe ? { registerExtensions: registerMistralVibeAcpExtensions } : {}),
+    // Doubao sends pending write/edit previews as thought chunks and resends snapshots as messageId/n.
+    ...(isDoubao ? { ignoreSessionUpdate: makeDoubaoPseudoThoughtFilter() } : {}),
     // Both take effect only when the agent negotiates ACP v2.
     followAgentWorkState: true,
     extractSubagentSessionEvent: extractAcpSubagentSessionEvent,
